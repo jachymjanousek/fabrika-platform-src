@@ -504,38 +504,38 @@ describe("the application's proxy and IAM, end to end", () => {
 		return post(action, { ...fields, email: INVITEE, password: 'the old long passphrase' }, headers)
 	}
 
-	test('an invitation\'s "sign in first" reaches a sign-in in its language, which then signs the browser in to the application', async () => {
+	test('an invitation\'s "sign in first" reaches IAM\'s sign-in in its language, which returns to the invitation (joat fork)', async () => {
 		const n = await notes()
 		await invitee(n)
 		await n.invite(INVITEE, { locale: 'uk' })
 		const { url, token } = linkOf(lastMail(n.email))
 		const invitation = `${url.pathname}${url.search}`
 		const signInFirst = await n.send(post(invitation, { token }))
-		expect(await signInFirst.text()).toContain(`href="${LANDING}/"`)
+		const outcome = await signInFirst.text()
+		// Not the application's address: its proxy would sign the browser in without the role and answer 403.
+		expect(outcome).not.toContain(`href="${LANDING}/"`)
+		const href = /href="([^"]*\/auth\/login[^"]*)"/.exec(outcome)?.[1]?.replaceAll('&amp;', '&')
+		if (href === undefined) throw new Error('no sign-in link')
+		expect(href).toStartWith(`${ORIGIN}/auth/login?locale=uk&redirect=`)
+		expect(new URL(href).searchParams.get('redirect')).toStartWith(`${ORIGIN}/auth/invitations/accept?app=`)
 		const remembered = cookieOf(signInFirst, LOCALE_COOKIE)
 		expect(remembered).toBe(`${LOCALE_COOKIE}=uk`)
 
-		// The browser follows the link to the application's address; its proxy bounces it to IAM with no `?locale=`.
-		const bounced = await bounce(undefined, remembered ?? undefined)
-		expect(new URL(bounced.url).searchParams.has('locale')).toBe(false)
-		const page = await n.send(bounced)
+		const page = await n.send(new Request(href))
 		const html = await page.text()
 		expect(html).toContain('<html lang="uk">')
-		expect(html).toContain('<h1>Вхід до застосунку Poznámky</h1>')
 
-		// Signing in through the page's form, which carries the proxy's handoff, returns the browser to the application.
+		// The sign-in returns to the invitation page, whose script submits the kept token once; the post accepts it.
 		const signedIn = await n.send(signIn(html, { Cookie: remembered ?? '' }))
 		expect(signedIn.status).toBe(302)
-		expect(signedIn.headers.get('location')?.startsWith(`${LANDING}/`)).toBe(true)
-		// The person has no language of their own until they accept, so the sign-in clears the cookie as any such
-		// sign-in does; the invitation link they open again carries the invitation's.
-		expect(cookieOf(signedIn, LOCALE_COOKIE)).toBe(`${LOCALE_COOKIE}=`)
-		expect(await lang(await n.send(new Request(new URL(invitation, ORIGIN))))).toBe('uk')
+		expect(signedIn.headers.get('location')).toBe(new URL(href).searchParams.get('redirect'))
 		const session = cookieOf(signedIn, SESSION_COOKIE)
 		if (session === null) throw new Error('no session')
-		expect((await n.send(post(invitation, { token }, { Cookie: session }))).status).toBe(302)
+		const accepted = await n.send(post(invitation, { token }, { Cookie: session }))
+		expect(accepted.status).toBe(302)
+		expect(accepted.headers.get('location')?.startsWith(`${LANDING}/`)).toBe(true)
 
-		// Accepting kept the language as the person's: their next sign-in through the proxy remembers it again.
+		// Accepting kept the language as the person's: their next sign-in through the proxy remembers it.
 		const next = await n.send(signIn(await (await n.send(await bounce())).text()))
 		expect(next.status).toBe(302)
 		expect(cookieOf(next, LOCALE_COOKIE)).toBe(`${LOCALE_COOKIE}=uk`)

@@ -105,7 +105,7 @@ export async function handleInvitation(
 			})
 		}
 		// The invitation's own language beats the link's, as on every other page of this flow.
-		return signInFirst(services, withPersonLocale(linked, parseLocale(offer.invitation.locale)))
+		return signInFirst(services, withPersonLocale(linked, parseLocale(offer.invitation.locale)), token.data)
 	}
 	const principal = await services.repositories.principals.getPrincipalById(session.principal_id)
 	if (principal === null || principalStatus(principal) === 'disabled') {
@@ -175,7 +175,7 @@ async function createAndAccept(
 	}
 	const outcome = await acceptCreatingPrincipal(services, invitation, await services.passwordHasher.hash(policy.password), input.requestId)
 	if (!outcome.ok) {
-		return creationRefused(services, presentation, outcome.reason)
+		return creationRefused(services, presentation, outcome.reason, input.token)
 	}
 	return issueSession(request, services, env, ctx, {
 		principalId: outcome.principal.id,
@@ -192,6 +192,7 @@ function creationRefused(
 	services: Services,
 	presentation: AppPresentation,
 	reason: 'invalid' | 'not_allowed' | 'not_eligible' | 'sign_in',
+	token: string,
 ): Response {
 	switch (reason) {
 		case 'invalid':
@@ -201,35 +202,36 @@ function creationRefused(
 		case 'not_eligible':
 			return invitationOutcomePage({ presentation, title: (t) => t.unavailableTitle, text: (t) => t.roleNotEligible, status: 403 })
 		case 'sign_in':
-			return signInFirst(services, presentation)
+			return signInFirst(services, presentation, token)
 	}
 }
 
 /**
- * The page that asks the person to sign in with the invited address and open the link again. The application's own
- * address signs the browser in through its handoff; without one, IAM's own sign-in does. The handoff's sign-in page is
- * built from the proxy's bounce and carries no `?locale=` of IAM's, so the page's language (`personLocale`: the
- * invitation's, else the link's `?locale=`, else IAM's cookie) is remembered for this browser (`rememberLocaleCookie`)
- * and that page speaks it too, unless the application's own language cookie names another. IAM's own sign-in carries
- * it as `?locale=`. It picks words only.
+ * The page that asks the person to sign in with the invited address. Its sign-in is always IAM's own, with the page's
+ * language (`personLocale`) as `?locale=`, back to the invitation page, which accepts once the person returns. For an
+ * application with an address, that language is also remembered for this browser (`rememberLocaleCookie`).
  */
-function signInFirst(services: Services, presentation: AppPresentation): Response {
+function signInFirst(services: Services, presentation: AppPresentation, token: string): Response {
+	// IAM's own sign-in, back to this page, which then accepts on its own: the page keeps the token in the tab's
+	// sessionStorage (never in a URL, so never in a log). The application's address would sign the browser in
+	// without the role, and its proxy would refuse it before the invitation was ever accepted (joat fork).
 	const locale = presentation.personLocale
-	const landing = landingUrl(presentation)
 	const response = invitationOutcomePage({
 		presentation,
 		title: (t) => t.signInFirstTitle,
 		text: (t) => t.signInFirstText,
 		status: 401,
-		signIn: landing ?? ownSignIn(services, presentation),
+		signIn: ownSignIn(services, presentation),
+		resumeToken: token,
 	})
-	if (landing !== null && locale !== null) {
+	// The application's pages after the acceptance speak the invitation's language too, as upstream keeps it.
+	if (landingUrl(presentation) !== null && locale !== null) {
 		response.headers.append('Set-Cookie', rememberLocaleCookie(locale))
 	}
 	return response
 }
 
-/** IAM's own sign-in, back to this page: the browser opens the invitation link again there. */
+/** IAM's own sign-in, back to the invitation page, which resumes the acceptance from the tab's sessionStorage. */
 function ownSignIn(services: Services, presentation: AppPresentation): string {
 	const accept = new URL(`${INVITATION_ACCEPT_PATH}${appQuery(presentation)}`, services.config.issuer)
 	// The sign-in page speaks the person's language too, not only the invitation page it returns to.
