@@ -8,7 +8,7 @@ import type { RequestContext } from '../env'
 import { TERMINAL_COMPLETE_PATH } from '../identification'
 import { installationBrand } from '../installation-brand'
 import { INVITATION_ACCEPT_PATH } from '../membership'
-import { ACCOUNT_CHOICE_PATH, logoutPage, TERMINAL_ENROL_PATH } from '../password-pages'
+import { ACCOUNT_CHOICE_PATH, EMAIL_CODE_PATH, EMAIL_CODE_VERIFY_PATH, logoutPage, TERMINAL_ENROL_PATH } from '../password-pages'
 import { readerLocale } from '../person-locale'
 import type { RequestClient } from '../repositories/audit'
 import { generateRequestId } from '../request-id'
@@ -16,6 +16,7 @@ import { SECOND_FACTOR_ENROL_PATH, SECOND_FACTOR_PATH } from '../second-factor-p
 import type { Services } from '../services'
 import { getSigner } from '../signing'
 import { ACCOUNT_PATH, handleAccount, PASSKEYS_PATH } from './account'
+import { handleEmailCodeRequest, handleEmailCodeVerify } from './email-code'
 import { methodNotAllowed, safeRedirect } from './http'
 import { handleInvitation } from './invitations'
 import { handleAccountChoice, handleLogin } from './login'
@@ -56,6 +57,12 @@ export async function handleAuth(
 		if (request.method === 'POST') return handlePasswordLogin(request, services, env, ctx, clientAddress, requestId, client)
 		if (request.method === 'GET') return handleLogin(request, services, env, ctx, requestId, client)
 		return methodNotAllowed()
+	}
+	if (url.pathname === EMAIL_CODE_PATH) {
+		return handleEmailCodeRequest(request, services, ctx, clientAddress, requestId, client)
+	}
+	if (url.pathname === EMAIL_CODE_VERIFY_PATH) {
+		return handleEmailCodeVerify(request, services, env, ctx, clientAddress, requestId, client)
 	}
 	if (url.pathname === ACCOUNT_CHOICE_PATH) {
 		return request.method === 'POST' ? handleAccountChoice(request, services, requestId, client) : methodNotAllowed()

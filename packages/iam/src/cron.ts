@@ -50,6 +50,8 @@ export function runIamMaintenance(env: Env, ctx: RequestContext, now: number = D
 			services.repositories.sessions.pruneSessions(nowSeconds),
 			// Identifications live two minutes and are single-use, like handoff codes.
 			services.repositories.terminals.pruneIdentifications(nowSeconds),
+			// Codes live ten minutes; a day of grace keeps a row for a person who asks why a code failed (joat fork).
+			services.repositories.emailCodes.prune(nowSeconds - DAY_SECONDS),
 			// Passkey challenges live five minutes and are single-use; this sweeps the ones nobody answered.
 			services.repositories.passkeys.pruneChallenges(nowSeconds),
 			// Passkeys migration 0047 removed: each gets its `iam.passkey.reset` record (reason `rp_moved`), then goes.

@@ -188,7 +188,7 @@ export interface MakeServicesOptions {
 	/** OIDC client. Defaults to one with injected (offline) discovery metadata; tests override for the callback flow. */
 	oidc?: OidcClient
 	/** Independent auth method switches. Defaults to the legacy OIDC-only mode. */
-	authentication?: { oidc: boolean; password: boolean }
+	authentication?: { oidc: boolean; password: boolean; emailCode?: boolean }
 	/** How long an OIDC login is usable after its sign-in, in seconds. Defaults to IAM's 12 hours. */
 	oidcSessionCapSeconds?: number
 	passwordHasher?: PasswordHasher
@@ -230,6 +230,7 @@ export function makeServicesFor(repositories: IamRepositories, options: MakeServ
 				sessionCapSeconds: options.oidcSessionCapSeconds ?? DEFAULT_OIDC_SESSION_HOURS * 3600,
 			},
 			password: { enabled: options.authentication?.password ?? false, minLengthFloor: options.passwordMinLengthFloor ?? PASSWORD_MIN_LENGTH_FLOOR },
+			emailCode: { enabled: options.authentication?.emailCode ?? false },
 		},
 		oauth: options.oauth ?? null,
 		retention: options.retention ?? { authLogDays: DEFAULT_AUTH_LOG_RETENTION_DAYS, auditDays: null },

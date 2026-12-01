@@ -59,10 +59,11 @@ async function handoffStatus(services: Services, session: string): Promise<numbe
 }
 
 describe('sessionUsable', () => {
-	const config = (oidc: boolean, password: boolean, localDevLogin: boolean) => ({
+	const config = (oidc: boolean, password: boolean, localDevLogin: boolean, emailCode = false) => ({
 		authentication: {
 			oidc: { enabled: oidc, sessionCapSeconds: 12 * 3600 },
 			password: { enabled: password, minLengthFloor: PASSWORD_MIN_LENGTH_FLOOR },
+			emailCode: { enabled: emailCode },
 		},
 		localDevLogin,
 	})
@@ -78,6 +79,8 @@ describe('sessionUsable', () => {
 		// The bypass is the case the naive rule broke: a local installation runs with OIDC off.
 		expect(sessionUsable(method('local_dev'), config(false, true, true), now)).toBe(true)
 		expect(sessionUsable(method('local_dev'), config(true, true, false), now)).toBe(false)
+		expect(sessionUsable(method('email_code'), config(false, false, false, true), now)).toBe(true)
+		expect(sessionUsable(method('email_code'), config(true, true, true, false), now)).toBe(false)
 	})
 })
 

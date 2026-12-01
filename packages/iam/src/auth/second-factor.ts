@@ -79,9 +79,7 @@ export async function handleSecondFactor(
 	}
 	// The held login is up to five minutes old: a principal disabled, or a method switched off, since then signs in no more.
 	const principal = await services.repositories.principals.getPrincipalById(pending.principalId)
-	const methodEnabled = pending.authenticationMethod === 'oidc'
-		? services.config.authentication.oidc.enabled
-		: services.config.authentication.password.enabled
+	const methodEnabled = services.config.authentication[pendingMethodSwitch(pending.authenticationMethod)].enabled
 	if (principal === null || principal.disabled_at !== null || !methodEnabled) {
 		return refuseLogin(
 			services,
@@ -281,4 +279,9 @@ function selfEvent(requestId: string, principalId: string, action: string, metad
 		resourceId: principalId,
 		...(metadata === undefined ? {} : { metadata }),
 	}
+}
+
+/** The configuration switch of a held login's first factor. */
+function pendingMethodSwitch(method: 'oidc' | 'password' | 'email_code'): 'oidc' | 'password' | 'emailCode' {
+	return method === 'email_code' ? 'emailCode' : method
 }

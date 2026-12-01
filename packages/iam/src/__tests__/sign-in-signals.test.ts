@@ -126,6 +126,9 @@ describe('sign-in signals', () => {
 			['password_throttled', 'account'],
 			['second_factor_invalid', 'installation'],
 			['second_factor_throttled', 'installation'],
+			// joat fork: a wrong mailed code is a guess with no known account.
+			['email_code_invalid', 'installation'],
+			['email_code_throttled', 'installation'],
 		])
 		expect(COUNTED_KEY_REFUSAL).toBe('invalid_key')
 	})

@@ -27,7 +27,8 @@ export interface PendingLogin {
 	readonly principalId: string
 	readonly idpSub: string | null
 	readonly email: string | null
-	readonly authenticationMethod: 'oidc' | 'password'
+	/** `email_code`: a code IAM mailed (joat fork); the mailbox is the first factor, the authenticator the second. */
+	readonly authenticationMethod: 'oidc' | 'password' | 'email_code'
 	readonly redirect: string | null
 	readonly reason: string
 	readonly handoff: Handoff | null
@@ -40,7 +41,7 @@ const pendingSchema = z.object({
 	sub: z.string().min(1),
 	idp: z.string().nullable(),
 	em: z.string().nullable(),
-	am: z.enum(['oidc', 'password']),
+	am: z.enum(['oidc', 'password', 'email_code']),
 	rd: z.string().nullable(),
 	rs: z.string(),
 	ho: handoffSchema.nullable(),

@@ -86,8 +86,8 @@ export interface LoginInput {
  * an application (ADR-0058), is logged `privileged`.
  *
  * A principal with a confirmed second factor gets no session here until its code is verified: the answer is the code
- * form and a challenge cookie holding this login (`second-factor-challenge.ts`). Every password, OIDC, password-action
- * and invitation login passes through here, so none skips the factor; only the local-dev bypass does, which no
+ * form and a challenge cookie holding this login (`second-factor-challenge.ts`). Every password, OIDC, email-code (joat
+ * fork), password-action and invitation login passes through here, so none skips the factor; only the local-dev bypass does, which no
  * installation outside `ENVIRONMENT=local` serves. A terminal's assertion (`identification.ts`) opens no session here
  * and asks no factor: it reaches only the asserting application, never IAM's administration.
  */
@@ -99,7 +99,7 @@ export async function issueSession(
 	input: LoginInput,
 ): Promise<Response> {
 	const method = input.authenticationMethod ?? 'oidc'
-	if (input.secondFactor !== 'verified' && (method === 'oidc' || method === 'password')) {
+	if (input.secondFactor !== 'verified' && (method === 'oidc' || method === 'password' || method === 'email_code')) {
 		let required: boolean
 		try {
 			required = await services.repositories.secondFactors.isConfirmed(input.principalId)
@@ -203,6 +203,9 @@ export type LoginRefusal =
 	| 'oidc_unknown_principal'
 	| 'oidc_external_principal'
 	| 'local_login_refused'
+	| 'email_code_invalid'
+	| 'email_code_throttled'
+	| 'email_code_refused'
 	| 'second_factor_invalid'
 	| 'second_factor_throttled'
 	| 'second_factor_expired'

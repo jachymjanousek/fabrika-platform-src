@@ -1,4 +1,5 @@
 import { iamMailCatalog } from '@fabrika/auth-core'
+import { escapeHtml } from '../html'
 import type { Catalog } from './index'
 
 export const en: Catalog = {
@@ -14,6 +15,17 @@ export const en: Catalog = {
 			forgot: 'Forgot password?',
 			singleSignOn: 'Continue with single sign-on',
 			invalidCredentials: 'Invalid email or password.',
+		},
+		emailCode: {
+			intro: 'We send a one-time code to this address.',
+			send: 'Send code',
+			codeTitle: 'Enter the code',
+			codeText: (minutes) => `If this address can sign in, we sent a 6-digit code to it. The code is valid for ${minutes} minutes.`,
+			code: 'Code',
+			verify: 'Sign in',
+			invalid: 'The code is wrong, expired or already used.',
+			again: 'Send a new code',
+			withPassword: 'Sign in with a password',
 		},
 		chooseAccount: {
 			title: (appName) => (appName === null ? 'Continue to the application' : `Continue to ${appName}`),
@@ -259,6 +271,22 @@ export const en: Catalog = {
 			invalidText:
 				'This invitation is invalid, expired, cancelled or already used. If you have not accepted it yet, ask the person who invited you to send it again.',
 		},
+	},
+	signInCode: ({ appName, code, minutes }) => {
+		const where = appName === null ? 'Fabrika' : appName
+		const lines = [
+			`Your code to sign in to ${where}:`,
+			code,
+			`It is valid for ${minutes} minutes and only in the browser where you asked for it.`,
+			'If you did not ask for a code, you can ignore this email.',
+		]
+		return {
+			subject: `${code} is your code for ${where}`,
+			text: lines.join('\n\n'),
+			html: `<p>${escapeHtml(lines[0] ?? '')}</p><p style="font-size:24px;letter-spacing:4px"><strong>${escapeHtml(code)}</strong></p><p>${
+				escapeHtml(lines[2] ?? '')
+			}</p><p>${escapeHtml(lines[3] ?? '')}</p>`,
+		}
 	},
 	...iamMailCatalog('en'),
 }

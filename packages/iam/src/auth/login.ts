@@ -5,7 +5,7 @@ import { type SessionRow } from '../db'
 import type { RequestClient } from '../repositories/audit'
 
 import { type RequestContext } from '../env'
-import { authFailurePage, chooseAccountPage, loginPage } from '../password-pages'
+import { authFailurePage, chooseAccountPage, emailCodeStartPage, loginPage } from '../password-pages'
 import { parseLocale } from '../person-locale'
 import { resolveUserPrincipal } from '../resolve'
 import { type Services } from '../services'
@@ -69,6 +69,17 @@ export async function handleLogin(
 
 	if (services.config.localDevLogin) {
 		return handleLocalLogin(request, services, env, ctx, requestId, client, redirect, handoff, presentation)
+	}
+	// The email code is the first offer; `?method=password` is its link to the password form, which keeps the handoff.
+	const { emailCode, password, oidc } = services.config.authentication
+	if (emailCode.enabled && !(password.enabled && url.searchParams.get('method') === 'password')) {
+		return emailCodeStartPage({
+			presentation,
+			redirect,
+			passwordEnabled: password.enabled,
+			oidcEnabled: oidc.enabled,
+			...await loginDestinationFields(services, handoff, redirect),
+		})
 	}
 	if (services.config.authentication.password.enabled) {
 		return loginPage({

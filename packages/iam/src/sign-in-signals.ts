@@ -29,6 +29,10 @@ export const COUNTED_LOGIN_REFUSALS: Readonly<Record<LoginRefusal, 'account' | '
 	second_factor_invalid: 'installation',
 	second_factor_throttled: 'installation',
 	second_factor_expired: null,
+	// joat fork: a wrong mailed code is a guess with no known account (the code row holds a mailbox, not a principal).
+	email_code_invalid: 'installation',
+	email_code_throttled: 'installation',
+	email_code_refused: null,
 }
 
 /**

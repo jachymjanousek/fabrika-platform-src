@@ -1,4 +1,5 @@
 import { iamMailCatalog } from '@fabrika/auth-core'
+import { escapeHtml } from '../html'
 import type { Catalog } from './index'
 
 export const uk: Catalog = {
@@ -14,6 +15,17 @@ export const uk: Catalog = {
 			forgot: 'Забули пароль?',
 			singleSignOn: 'Продовжити через єдиний вхід',
 			invalidCredentials: 'Неправильна електронна адреса або пароль.',
+		},
+		emailCode: {
+			intro: 'Ми надішлемо одноразовий код на цю адресу.',
+			send: 'Надіслати код',
+			codeTitle: 'Введіть код',
+			codeText: (minutes) => `Якщо ця адреса може входити, ми надіслали на неї 6-значний код. Код дійсний ${minutes} хвилин.`,
+			code: 'Код',
+			verify: 'Увійти',
+			invalid: 'Код неправильний, прострочений або вже використаний.',
+			again: 'Надіслати новий код',
+			withPassword: 'Увійти з паролем',
 		},
 		chooseAccount: {
 			title: (appName) => (appName === null ? 'Перехід до застосунку' : `Перехід до застосунку ${appName}`),
@@ -261,6 +273,22 @@ export const uk: Catalog = {
 			invalidText:
 				'Це запрошення недійсне, застаріле, скасоване або вже використане. Якщо ви його ще не прийняли, попросіть того, хто вас запросив, надіслати його ще раз.',
 		},
+	},
+	signInCode: ({ appName, code, minutes }) => {
+		const where = appName === null ? 'Fabrika' : appName
+		const lines = [
+			`Ваш код для входу в ${where}:`,
+			code,
+			`Він дійсний ${minutes} хвилин і лише в браузері, де ви його запросили.`,
+			'Якщо ви не запитували код, просто проігноруйте цей лист.',
+		]
+		return {
+			subject: `${code} — ваш код для входу в ${where}`,
+			text: lines.join('\n\n'),
+			html: `<p>${escapeHtml(lines[0] ?? '')}</p><p style="font-size:24px;letter-spacing:4px"><strong>${escapeHtml(code)}</strong></p><p>${
+				escapeHtml(lines[2] ?? '')
+			}</p><p>${escapeHtml(lines[3] ?? '')}</p>`,
+		}
 	},
 	...iamMailCatalog('uk'),
 }

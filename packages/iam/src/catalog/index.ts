@@ -2,7 +2,7 @@
 // or the template that inserts it escapes it. `catalogs` must name every locale and each one every key, so a missing
 // translation fails the typecheck.
 
-import type { IamMailCatalog, Locale } from '@fabrika/auth-core'
+import type { IamMailCatalog, Locale, RenderedMessage } from '@fabrika/auth-core'
 import type { ControlCliPreset } from '@fabrika/control-contract'
 import type { AuthFailure } from '../auth/failure'
 import type { PasswordProblem } from '../password-policy'
@@ -24,6 +24,19 @@ export interface PageText {
 		readonly forgot: string
 		readonly singleSignOn: string
 		readonly invalidCredentials: string
+	}
+	/** Sign-in with a code IAM mails to the person (joat fork): the address form, then the code form. */
+	readonly emailCode: {
+		readonly intro: string
+		readonly send: string
+		readonly codeTitle: string
+		/** The answer is the same for every address, so it never says whether one can sign in. */
+		readonly codeText: (minutes: number) => string
+		readonly code: string
+		readonly verify: string
+		readonly invalid: string
+		readonly again: string
+		readonly withPassword: string
 	}
 	/** A handoff a browser already signed in here may continue, or end to sign in with another account. */
 	readonly chooseAccount: {
@@ -230,8 +243,18 @@ export interface PageText {
 }
 
 /** IAM's words: its pages here, and its e-mails as `@fabrika/auth-core` words them (`iamMailCatalog`). */
+/** The values of IAM's sign-in code mail (joat fork). Not a `MessageKind`: an application cannot word it. */
+export interface SignInCodeValues {
+	/** The application the sign-in came from; `null` for a sign-in on the installation itself. */
+	readonly appName: string | null
+	readonly code: string
+	readonly minutes: number
+}
+
 export interface Catalog extends IamMailCatalog {
 	readonly pages: PageText
+	/** IAM's own mail with a sign-in code (joat fork, `docs/specs/joat-email-code-sign-in.md`). */
+	readonly signInCode: (values: SignInCodeValues) => RenderedMessage
 }
 
 const catalogs: { readonly [L in Locale]: Catalog } = { en, cs, uk }
