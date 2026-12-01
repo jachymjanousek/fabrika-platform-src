@@ -67,7 +67,12 @@ export async function putAppEnvUseCase(c: RegistryUseCaseContext, appId: string,
 	const nextNamespaceId = namespace?.id ?? null
 	if (existing?.namespace_id !== nextNamespaceId) {
 		if (await c.repositories.registry.hasInFlightRun(appId, env)) fail(409, 'deployment namespace cannot change while a deploy is in progress')
-		if (await c.repositories.registry.hasSuccessfulRun(appId, env)) fail(409, 'deployment namespace cannot change after a successful deploy')
+		// Only a live environment is held to its deploys: a deleted one keeps its run history, and its new registration
+		// picks a placement afresh, so that history would refuse every re-registration of an environment that once
+		// deployed (joat fork).
+		if (existing !== null && await c.repositories.registry.hasSuccessfulRun(appId, env)) {
+			fail(409, 'deployment namespace cannot change after a successful deploy')
+		}
 		// The target namespace's proxy may not read the flag, and would then refuse every republish of its members.
 		if (existing !== null && existing.suspended_at !== null) {
 			fail(409, `environment ${env} is suspended; resume it before it changes deployment namespace`)
