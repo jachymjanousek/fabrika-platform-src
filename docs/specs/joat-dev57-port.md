@@ -1,6 +1,6 @@
 # joat fork: port of the joat patches to v0.9.0-dev.57
 
-Status: in progress (2026-12-01). Branch `joat/dev57`, from `v0.9.0-dev.57`. Target tag `v0.9.0-dev.57-joat.1`.
+Status: done (2026-12-01). Branch `joat/dev57`, from `v0.9.0-dev.57`. Target tag `v0.9.0-dev.57-joat.1`.
 
 ## Why
 
@@ -19,20 +19,31 @@ Each patch is made again on top of dev.57, as its own commit. The joat.5 commits
 cherry-pick: a commit that applies cleanly is taken as is, and a conflicting one is written again against the dev.57
 code. Before each one, check whether dev.57 already solves the same problem in another way; if it does, drop the patch.
 
-| joat.5 commit | dev.57 | Action |
-|---|---|---|
-| `fix(iam)` invitation accepted after sign-in | conflict (`invitations.ts`, `password-pages.ts`) | write again |
-| `fix(iam)` logout behind Cloudflare Access | applies | take |
-| `fix(control)` deleted env registers again | applies | take; check the dev.57 delete flow first |
-| `docs(iam)` email-code design | applies | take |
-| `feat(iam)` email-code sign-in | conflict (12 IAM files) | write again; see below |
-| `feat(dashboard)` email-code label | applies | take |
-| `feat(provider-cloudflare)` workflow passes the switch | applies | take |
-| `docs(iam)` reference: email code | conflict | write again |
-| `docs(iam)` sign-out design | applies | take |
-| `feat(iam)` sign-out with `?app=` | conflict | write again |
-| `feat(proxy-core)` sign in with another account | conflict | write again |
-| `docs(iam)` reference: sign-out | conflict | write again |
+| joat.5 commit                                          | dev.57 trial pick | Result                      |
+| ------------------------------------------------------ | ----------------- | --------------------------- |
+| `fix(iam)` invitation accepted after sign-in           | conflict          | written again (1)           |
+| `fix(iam)` logout behind Cloudflare Access             | applies           | **dropped** (2)             |
+| `fix(control)` deleted env registers again             | applies           | written again, narrower (3) |
+| `docs(iam)` email-code design                          | applies           | taken                       |
+| `feat(iam)` email-code sign-in                         | conflict          | written again (4)           |
+| `feat(dashboard)` email-code label                     | applies           | taken                       |
+| `feat(provider-cloudflare)` workflow passes the switch | applies           | taken                       |
+| `docs(iam)` reference: email code                      | conflict          | written again               |
+| `docs(iam)` sign-out design                            | applies           | taken                       |
+| `feat(iam)` sign-out with `?app=`                      | conflict          | written again (5)           |
+| `feat(proxy-core)` sign in with another account        | conflict          | written again               |
+| `docs(iam)` reference: sign-out                        | conflict          | written again               |
+
+1. dev.57 still sent "Sign in" to the application's address. The fix keeps dev.57's `?locale=` on IAM's sign-in and
+   its language cookie for an application with an address, and adds the `uk` text.
+2. OIDC is off since 2026-11-24, so `services.oidc` is null and the code never runs. With OIDC on, its provider logout
+   would win over the sign-out back to the application. If OIDC with Cloudflare Access comes back, port it again and
+   let `?app=` win.
+3. dev.57's guard also refuses a namespace change while a deploy is in progress. That check stays for every
+   environment; only the successful-deploy check skips a deleted one.
+4. See "Email code and the administrator second factor" below. Also new against dev.57: `RequestClient` on every
+   login and refusal, the sign-in signals, and the `uk` catalog.
+5. dev.57's logout page speaks the reader's language; with `?app=` it speaks the application's.
 
 ## Key decisions
 
@@ -57,7 +68,8 @@ later port must check this.
 ### Email code and the administrator second factor
 
 dev.57 gates every login in `issueSession`: a principal with a confirmed TOTP factor gets the code form, not a session.
-The email-code login opens its session through `issueSession` too, so the gate applies to it with no extra code. An
+The gate named `oidc` and `password` only, so the port adds `email_code` to it, to the pending-login cookie
+(`second-factor-challenge.ts`) and to its "method still on" check (`second-factor.ts`). An
 administrator who enrols TOTP then signs in with the mailed code and the TOTP code. This is intended: the mailbox is one
 factor, the phone the second.
 
