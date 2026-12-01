@@ -64,8 +64,13 @@ login is on too.
   ([Two-step sign-in](#two-step-sign-in-for-administrators)).
 - A wrong or throttled code counts installation-wide in the sign-in signals; a refused address does not.
 
-With OIDC off, sign-out ends every session there is: the next sign-in asks for a new code. The design and its
-limits are in [`specs/joat-email-code-sign-in.md`](../specs/joat-email-code-sign-in.md).
+With OIDC off, sign-out ends every session there is: the next sign-in asks for a new code.
+
+An application signs a person out with `/__fabrika/auth/signout?redirect=/&everywhere=1` (joat fork): the proxy ends
+its session and cached token, then IAM's `/auth/logout?app=<id>&redirect=<url>` ends the login after its confirmation
+and returns to the application's registered address. A signed-in person whose account has no access reads a 403 page
+with that sign-out as "Sign in with another account" ([`specs/joat-sign-out-to-app.md`](../specs/joat-sign-out-to-app.md)).
+The design and limits of the email code are in [`specs/joat-email-code-sign-in.md`](../specs/joat-email-code-sign-in.md).
 
 ## How long an OIDC login lasts
 
