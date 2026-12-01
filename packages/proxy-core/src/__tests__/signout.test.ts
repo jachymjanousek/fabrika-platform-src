@@ -106,4 +106,24 @@ describe('the sign-out path', () => {
 		expect(response.status).toBe(302)
 		expect(sessionCookie(response)).toContain('Max-Age=0')
 	})
+
+	test('with everywhere=1, clears the session and sends the browser to IAM sign-out, which returns here', async () => {
+		const cache = new MemoryTokenCache()
+		cache.set(cacheKey(APP, 'session', SESSION), { token: 't', expiresAt: Math.floor(Date.now() / 1000) + 300 })
+		const verify = createVerifyService({ manifest: manifestWith(HUMAN), iam: new FakeIam(), issuer: ISSUER, cache })
+		const response = await verify(
+			verifyRequest({
+				path: `${AUTH_SIGNOUT_PATH}?redirect=%2F&everywhere=1`,
+				cookie: `${SESSION_COOKIE}=${SESSION}`,
+				headers: { 'Sec-Fetch-Site': 'same-origin' },
+			}),
+		)
+		expect(response.status).toBe(302)
+		const location = new URL(response.headers.get('location') ?? '')
+		expect(`${location.origin}${location.pathname}`).toBe(`${ISSUER}/auth/logout`)
+		expect(location.searchParams.get('app')).toBe(APP)
+		expect(location.searchParams.get('redirect')).toBe(`https://${HOST}/`)
+		expect(sessionCookie(response)).toContain('Max-Age=0')
+		expect(cache.get(cacheKey(APP, 'session', SESSION))).toBeUndefined()
+	})
 })
