@@ -5,6 +5,7 @@
 import { installationConsole } from '../app-presentation'
 import { readRequestClient } from '../client-address'
 import type { RequestContext } from '../env'
+import { normalizeOrigin } from '../handoff'
 import { TERMINAL_COMPLETE_PATH } from '../identification'
 import { installationBrand } from '../installation-brand'
 import { INVITATION_ACCEPT_PATH } from '../membership'
@@ -17,7 +18,7 @@ import type { Services } from '../services'
 import { getSigner } from '../signing'
 import { ACCOUNT_PATH, handleAccount, PASSKEYS_PATH } from './account'
 import { handleEmailCodeRequest, handleEmailCodeVerify } from './email-code'
-import { methodNotAllowed, safeRedirect } from './http'
+import { methodNotAllowed } from './http'
 import { handleInvitation } from './invitations'
 import { handleAccountChoice, handleLogin } from './login'
 import { handleCallback, handleOidcStart } from './oidc'
@@ -25,7 +26,7 @@ import type { AuthEnv } from './oidc-flight'
 import { handlePasskeys, handleStepUp, STEP_UP_PATH } from './passkey-pages'
 import { handleForgotPassword, handlePasswordAction, handlePasswordLogin } from './password'
 import { handleSecondFactor, handleSecondFactorEnrolment } from './second-factor'
-import { handleLogout } from './sessions'
+import { handleLogout, logoutDestination } from './sessions'
 import { handleTerminalCompletion, handleTerminalEnrolment, handleTerminalRelease, TERMINAL_RELEASE_PATH } from './terminals'
 
 /**
@@ -115,7 +116,18 @@ export async function handleAuth(
 		// `location = '…/auth/logout'` used to revoke the login and every app session under it.
 		if (request.method === 'POST') return handleLogout(request, services, requestId, client)
 		if (request.method === 'GET') {
-			const redirect = safeRedirect(url.searchParams.get('redirect'), services.config)
+			const destination = await logoutDestination(url, services, request)
+			if (destination.kind === 'refused') return destination.response
+			if (destination.kind === 'app') {
+				return logoutPage({
+					redirect: destination.redirect,
+					landingOrigin: normalizeOrigin(destination.redirect),
+					brand: destination.presentation.brand,
+					locale: destination.presentation.locale,
+					app: destination.app,
+				})
+			}
+			const redirect = destination.redirect
 			return logoutPage({
 				redirect,
 				landingOrigin: redirect === null ? await installationConsole(services) : null,

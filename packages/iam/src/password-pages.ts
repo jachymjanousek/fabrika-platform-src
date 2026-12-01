@@ -263,17 +263,22 @@ export function setPasswordPage(input: {
  * because `htmlPage` (and its CSP) is what every browser-facing IAM page is built from.
  */
 export function logoutPage(input: {
-	/** An address on IAM's own origin; null signs out to the installation's landing. */
+	/** An address on IAM's own origin, or one of `app`'s registered return addresses; null signs out to the landing. */
 	readonly redirect: string | null
-	/** The console's origin when the sign-out lands there, which `form-action` therefore admits. */
+	/** The origin the sign-out lands on off IAM (the console's or the application's), which `form-action` admits. */
 	readonly landingOrigin: string | null
 	/** The installation's logo (`installationBrand`), or null for the fabrika mark. */
 	readonly brand: InstallationBrand | null
-	/** The reader's language (`readerLocale`): the sign-out names no application. */
+	/** The reader's language (`readerLocale`), or the application's when the sign-out names one. */
 	readonly locale: Locale
+	/** The application a sign-out returns to (joat fork); the form carries it to the POST, which checks it again. */
+	readonly app?: string
 }): Response {
 	const text = catalogFor(input.locale).pages
-	const query = input.redirect === null ? '' : `?redirect=${encodeURIComponent(input.redirect)}`
+	const params = new URLSearchParams()
+	if (input.app !== undefined) params.set('app', input.app)
+	if (input.redirect !== null) params.set('redirect', input.redirect)
+	const query = params.size === 0 ? '' : `?${params.toString()}`
 	return htmlPage({
 		locale: input.locale,
 		brand: input.brand,
